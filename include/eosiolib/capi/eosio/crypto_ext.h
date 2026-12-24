@@ -120,6 +120,22 @@ int32_t alt_bn128_pair( const char* pairs, uint32_t pairs_len);
 __attribute__((eosio_wasm_import))
 int32_t mod_exp( const char* base, uint32_t base_len, const char* exp, uint32_t exp_len, const char* mod, uint32_t mod_len, char* result, uint32_t result_len);
 
+/**
+ *  Verifies an FN-DSA-512 or FN-DSA-1024 (Falcon) signature on a raw message with an empty context.
+ *  Requires the host chain to activate PQ_FNDSA_VERIFY.
+ *
+ *  @param msg - the signed message, at most 64 KiB; a longer one aborts the transaction
+ *  @param msg_len - size of the message
+ *  @param sig - the raw signature (666 or 1280 bytes), or SHA-256(pk) followed by it (698 or 1312 bytes)
+ *  @param sig_len - size of the signature
+ *  @param pk - the public key: 897 bytes (FN-DSA-512) or 1793 bytes (FN-DSA-1024)
+ *  @param pk_len - size of the public key
+ *  @return 1 if the signature is valid, 0 if not, or for any other size of sig or pk
+ *  @note the host refuses spans that overlap each other
+ */
+__attribute__((eosio_wasm_import))
+int32_t fndsa_verify( const char* msg, uint32_t msg_len, const char* sig, uint32_t sig_len, const char* pk, uint32_t pk_len );
+
 #ifdef __cplusplus
 }
 #endif

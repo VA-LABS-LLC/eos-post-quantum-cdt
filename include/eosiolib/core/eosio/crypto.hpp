@@ -7,8 +7,14 @@
 #include "fixed_bytes.hpp"
 #include "varint.hpp"
 #include "serialize.hpp"
+#include "crypto_pq.hpp"
 
 #include <array>
+#include <optional>
+#include <string>
+#include <tuple>
+#include <variant>
+#include <vector>
 
 namespace eosio {
 
@@ -92,10 +98,33 @@ namespace eosio {
     *   0 : a ECC K1 public key
     *   1 : a ECC R1 public key
     *   2 : a WebAuthN public key (requires the host chain to activate the WEBAUTHN_KEY consensus upgrade)
+    *   then the types of key_layout.hpp, ending with the post-quantum ones in the order of pq_key_type (each requires
+    *   the host chain to activate its protocol feature)
+    *
+    *  Reading a key says nothing about whether the chain has activated its type.
     *
     *  @ingroup public_key
     */
-   using public_key = std::variant<ecc_public_key, ecc_public_key, webauthn_public_key>;
+   using public_key = std::variant<ecc_public_key, ecc_public_key, webauthn_public_key,
+#if CDT_KEY_LAYOUT_ALCOR
+                                   em_public_key, ed_public_key,
+#endif
+                                   mldsa65_public_key, slhdsa128s_public_key, fndsa512_public_key, fndsa1024_public_key,
+                                   mldsa44_public_key, mldsa87_public_key, mayo1_public_key, mayo2_public_key>;
+
+   static_assert( std::variant_size_v<public_key> == first_pq_key_index + pq_key_type_count );
+
+   /**
+    *  The post-quantum type of a public key or signature; no value for K1, R1, WebAuthn and other classical types
+    *
+    *  @ingroup public_key
+    */
+   template<typename... Ts>
+   std::optional<pq_key_type> get_pq_key_type( const std::variant<Ts...>& v ) {
+      static_assert( sizeof...(Ts) == first_pq_key_index + pq_key_type_count, "not a public_key or signature" );
+      if( v.index() < first_pq_key_index ) return {};
+      return static_cast<pq_key_type>( v.index() - first_pq_key_index );
+   }
 
 
    /// @cond IMPLEMENTATIONS
@@ -190,10 +219,28 @@ namespace eosio {
     *   0 : a ECC K1 signature
     *   1 : a ECC R1 signatre
     *   2 : a WebAuthN signature (requires the host chain to activate the WEBAUTHN_KEY consensus upgrade)
+    *   then the types of key_layout.hpp, ending with the post-quantum ones in the order of pq_key_type
     *
     *  @ingroup signature
     */
-   using signature = std::variant<ecc_signature, ecc_signature, webauthn_signature>;
+   using signature = std::variant<ecc_signature, ecc_signature, webauthn_signature,
+#if CDT_KEY_LAYOUT_ALCOR
+                                  em_signature, ed_signature,
+#endif
+                                  mldsa65_signature, slhdsa128s_signature, fndsa512_signature, fndsa1024_signature,
+                                  mldsa44_signature, mldsa87_signature, mayo1_signature, mayo2_signature>;
+
+   static_assert( std::variant_size_v<signature> == std::variant_size_v<public_key> );
+
+   /**
+    *  The whole post-quantum public key that a signature carries; empty for a signature of a classical type. This says
+    *  nothing about whether the signature is valid: recover_key fails unless it verifies under this key.
+    *
+    *  @ingroup signature
+    */
+   inline std::vector<char> get_carried_key( const signature& sig ) {
+      return std::visit( []( const auto& s ) { return carried_key_of( s ); }, sig );
+   }
 
    /// @cond IMPLEMENTATIONS
 

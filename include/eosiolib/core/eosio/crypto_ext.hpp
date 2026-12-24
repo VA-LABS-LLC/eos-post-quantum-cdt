@@ -38,6 +38,9 @@ namespace eosio {
 
          __attribute__((eosio_wasm_import))
          void sha3( const char* data, uint32_t data_len, char* hash, uint32_t hash_len, int32_t keccak );
+
+         __attribute__((eosio_wasm_import))
+         int32_t fndsa_verify( const char* msg, uint32_t msg_len, const char* sig, uint32_t sig_len, const char* pk, uint32_t pk_len );
       }
 
       static inline auto sha3_helper(const char* data, uint32_t length, bool keccak) {
@@ -449,5 +452,22 @@ namespace eosio {
    */
    inline int32_t k1_recover( const char* sig, uint32_t sig_len, const char* dig, uint32_t dig_len, char* pub, uint32_t pub_len ) {
       return internal_use_do_not_use::k1_recover( sig, sig_len, dig, dig_len, pub, pub_len );
+   }
+
+   /**
+    *  Verifies an FN-DSA-512 or FN-DSA-1024 (Falcon) signature on a raw message with an empty context. Requires the
+    *  host chain to activate PQ_FNDSA_VERIFY.
+    *
+    *  @ingroup crypto
+    *  @param msg - the signed message, at most 64 KiB; a longer one aborts the transaction
+    *  @param msg_len - size of the message
+    *  @param sig - the raw signature (666 or 1280 bytes), or SHA-256(pk) followed by it (698 or 1312 bytes)
+    *  @param sig_len - size of the signature
+    *  @param pk - the public key: 897 bytes (FN-DSA-512) or 1793 bytes (FN-DSA-1024)
+    *  @param pk_len - size of the public key
+    *  @return true if the signature is valid
+    */
+   inline bool fndsa_verify( const char* msg, uint32_t msg_len, const char* sig, uint32_t sig_len, const char* pk, uint32_t pk_len ) {
+      return internal_use_do_not_use::fndsa_verify( msg, msg_len, sig, sig_len, pk, pk_len ) == 1;
    }
 }
